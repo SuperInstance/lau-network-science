@@ -81,7 +81,9 @@ pub fn sir_model(
         i_counts.push(i);
         r_counts.push(r);
 
-        if i == 0 { break; }
+        if i == 0 {
+            break;
+        }
 
         // Build next state
         let mut next_state = state.clone();
@@ -106,7 +108,13 @@ pub fn sir_model(
     let final_size = ever_infected.len();
     let duration = i_counts.len();
 
-    Some(SirResult { s_counts, i_counts, r_counts, final_size, duration })
+    Some(SirResult {
+        s_counts,
+        i_counts,
+        r_counts,
+        final_size,
+        duration,
+    })
 }
 
 /// SIS model on a network.
@@ -164,20 +172,33 @@ pub fn sis_model(
     }
 
     let final_prevalence = infected.values().filter(|&&inf| inf).count();
-    Some(SisResult { s_counts, i_counts, final_prevalence, duration: max_steps })
+    Some(SisResult {
+        s_counts,
+        i_counts,
+        final_prevalence,
+        duration: max_steps,
+    })
 }
 
 /// Theoretical epidemic threshold: λ_c = <k> / <k²>
 /// An epidemic can spread if β/γ > λ_c.
 pub fn epidemic_threshold(graph: &Graph) -> f64 {
-    let degrees: Vec<f64> = graph.nodes().iter().map(|&n| graph.degree(n) as f64).collect();
+    let degrees: Vec<f64> = graph
+        .nodes()
+        .iter()
+        .map(|&n| graph.degree(n) as f64)
+        .collect();
     let n = degrees.len() as f64;
-    if n == 0.0 { return f64::INFINITY; }
+    if n == 0.0 {
+        return f64::INFINITY;
+    }
 
     let mean_k = degrees.iter().sum::<f64>() / n;
     let mean_k_sq = degrees.iter().map(|k| k * k).sum::<f64>() / n;
 
-    if mean_k_sq == 0.0 { return f64::INFINITY; }
+    if mean_k_sq == 0.0 {
+        return f64::INFINITY;
+    }
     mean_k / mean_k_sq
 }
 

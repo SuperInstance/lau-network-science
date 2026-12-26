@@ -7,7 +7,9 @@ pub fn average_path_length(graph: &Graph) -> f64 {
     let lc = graph.largest_component();
     let nodes = lc.nodes();
     let n = nodes.len();
-    if n <= 1 { return 0.0; }
+    if n <= 1 {
+        return 0.0;
+    }
 
     let mut total = 0usize;
     let mut count = 0usize;
@@ -21,7 +23,9 @@ pub fn average_path_length(graph: &Graph) -> f64 {
         }
     }
 
-    if count == 0 { return 0.0; }
+    if count == 0 {
+        return 0.0;
+    }
     // Each pair counted twice
     total as f64 / count as f64
 }
@@ -30,7 +34,9 @@ pub fn average_path_length(graph: &Graph) -> f64 {
 pub fn local_clustering_coefficient(graph: &Graph, node: usize) -> f64 {
     let neighbors = graph.neighbors(node);
     let k = neighbors.len();
-    if k < 2 { return 0.0; }
+    if k < 2 {
+        return 0.0;
+    }
 
     let neighbor_set: std::collections::HashSet<usize> = neighbors.iter().copied().collect();
     let mut triangles = 0usize;
@@ -49,9 +55,14 @@ pub fn local_clustering_coefficient(graph: &Graph, node: usize) -> f64 {
 /// Global (average) clustering coefficient.
 pub fn clustering_coefficient(graph: &Graph) -> f64 {
     let nodes = graph.nodes();
-    if nodes.is_empty() { return 0.0; }
+    if nodes.is_empty() {
+        return 0.0;
+    }
 
-    let sum: f64 = nodes.iter().map(|&n| local_clustering_coefficient(graph, n)).sum();
+    let sum: f64 = nodes
+        .iter()
+        .map(|&n| local_clustering_coefficient(graph, n))
+        .sum();
     sum / nodes.len() as f64
 }
 
@@ -64,7 +75,9 @@ pub fn transitivity(graph: &Graph) -> f64 {
     for &v in &nodes {
         let neighbors = graph.neighbors(v);
         let k = neighbors.len();
-        if k < 2 { continue; }
+        if k < 2 {
+            continue;
+        }
         triplets += k * (k - 1) / 2;
 
         let _neighbor_set: std::collections::HashSet<usize> = neighbors.iter().copied().collect();
@@ -77,7 +90,9 @@ pub fn transitivity(graph: &Graph) -> f64 {
         }
     }
 
-    if triplets == 0 { return 0.0; }
+    if triplets == 0 {
+        return 0.0;
+    }
     // triangles is counted once per vertex (3 times per actual triangle)
     // transitivity = 3 * actual_triangles / connected_triples = triangles / triplets
     triangles as f64 / triplets as f64

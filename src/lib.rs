@@ -3,24 +3,27 @@
 //! A comprehensive network science library implementing models, centrality measures,
 //! community detection, epidemic spreading, and agent social network analysis.
 
-pub mod graph;
-pub mod models;
+pub mod agent_network;
+pub mod assortativity;
 pub mod centrality;
 pub mod community;
-pub mod small_world;
-pub mod assortativity;
-pub mod resilience;
-pub mod epidemic;
 pub mod degree_distribution;
-pub mod agent_network;
+pub mod epidemic;
+pub mod graph;
+pub mod models;
+pub mod resilience;
+pub mod small_world;
 
-pub use graph::{Graph, DirectedGraph};
-pub use models::{erdos_renyi, barabasi_albert, watts_strogatz};
-pub use centrality::{degree_centrality, betweenness_centrality, closeness_centrality, eigenvector_centrality, pagerank};
-pub use community::{louvain, label_propagation};
-pub use small_world::{average_path_length, clustering_coefficient, small_world_coefficient};
-pub use assortativity::{degree_assortativity, mixing_matrix};
-pub use resilience::{node_percolation, edge_percolation, targeted_attack};
-pub use epidemic::{sir_model, sis_model, epidemic_threshold};
-pub use degree_distribution::{power_law_fit, degree_histogram};
 pub use agent_network::{AgentNetwork, AgentNetworkAnalyzer};
+pub use assortativity::{degree_assortativity, mixing_matrix};
+pub use centrality::{
+    betweenness_centrality, closeness_centrality, degree_centrality, eigenvector_centrality,
+    pagerank,
+};
+pub use community::{label_propagation, louvain};
+pub use degree_distribution::{degree_histogram, power_law_fit};
+pub use epidemic::{epidemic_threshold, sir_model, sis_model};
+pub use graph::{DirectedGraph, Graph};
+pub use models::{barabasi_albert, erdos_renyi, watts_strogatz};
+pub use resilience::{edge_percolation, node_percolation, targeted_attack};
+pub use small_world::{average_path_length, clustering_coefficient, small_world_coefficient};

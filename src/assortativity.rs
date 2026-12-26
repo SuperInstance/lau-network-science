@@ -35,7 +35,9 @@ pub fn degree_assortativity(graph: &Graph) -> f64 {
 /// Returns (matrix, degree_values) where degree_values indexes the matrix.
 pub fn mixing_matrix(graph: &Graph) -> (Vec<Vec<f64>>, Vec<usize>) {
     let edges = graph.edges();
-    if edges.is_empty() { return (vec![], vec![]); }
+    if edges.is_empty() {
+        return (vec![], vec![]);
+    }
 
     // Get unique degree values
     let mut degree_set: Vec<usize> = graph.nodes().iter().map(|&n| graph.degree(n)).collect();
@@ -44,7 +46,11 @@ pub fn mixing_matrix(graph: &Graph) -> (Vec<Vec<f64>>, Vec<usize>) {
 
     let n = degree_set.len();
     let mut matrix = vec![vec![0usize; n]; n];
-    let deg_idx: HashMap<usize, usize> = degree_set.iter().enumerate().map(|(i, &d)| (d, i)).collect();
+    let deg_idx: HashMap<usize, usize> = degree_set
+        .iter()
+        .enumerate()
+        .map(|(i, &d)| (d, i))
+        .collect();
 
     for &(u, v) in &edges {
         let du = graph.degree(u);
@@ -57,7 +63,8 @@ pub fn mixing_matrix(graph: &Graph) -> (Vec<Vec<f64>>, Vec<usize>) {
     }
 
     let total = 2.0 * edges.len() as f64;
-    let float_matrix: Vec<Vec<f64>> = matrix.iter()
+    let float_matrix: Vec<Vec<f64>> = matrix
+        .iter()
         .map(|row| row.iter().map(|&v| v as f64 / total).collect())
         .collect();
 
@@ -67,15 +74,18 @@ pub fn mixing_matrix(graph: &Graph) -> (Vec<Vec<f64>>, Vec<usize>) {
 /// Average neighbor degree for each node.
 pub fn average_neighbor_degree(graph: &Graph) -> HashMap<usize, f64> {
     let nodes = graph.nodes();
-    nodes.into_iter().map(|node| {
-        let neighbors = graph.neighbors(node);
-        if neighbors.is_empty() {
-            (node, 0.0)
-        } else {
-            let sum: usize = neighbors.iter().map(|&nb| graph.degree(nb)).sum();
-            (node, sum as f64 / neighbors.len() as f64)
-        }
-    }).collect()
+    nodes
+        .into_iter()
+        .map(|node| {
+            let neighbors = graph.neighbors(node);
+            if neighbors.is_empty() {
+                (node, 0.0)
+            } else {
+                let sum: usize = neighbors.iter().map(|&nb| graph.degree(nb)).sum();
+                (node, sum as f64 / neighbors.len() as f64)
+            }
+        })
+        .collect()
 }
 
 /// knn(k): average nearest neighbor degree for nodes of degree k.
@@ -86,8 +96,11 @@ pub fn knn(graph: &Graph) -> HashMap<usize, f64> {
         let k = graph.degree(node);
         groups.entry(k).or_default().push(avg_nb_deg);
     }
-    groups.into_iter().map(|(k, vals)| {
-        let avg = vals.iter().sum::<f64>() / vals.len() as f64;
-        (k, avg)
-    }).collect()
+    groups
+        .into_iter()
+        .map(|(k, vals)| {
+            let avg = vals.iter().sum::<f64>() / vals.len() as f64;
+            (k, avg)
+        })
+        .collect()
 }

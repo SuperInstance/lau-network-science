@@ -7,7 +7,9 @@ use std::collections::HashMap;
 /// `membership[node] = community_id`. NaN when a node has no community.
 pub fn modularity(graph: &Graph, membership: &HashMap<usize, usize>) -> f64 {
     let m = graph.edge_count() as f64;
-    if m == 0.0 { return 0.0; }
+    if m == 0.0 {
+        return 0.0;
+    }
 
     let nodes = graph.nodes();
     let mut k: HashMap<usize, f64> = HashMap::new();
@@ -103,7 +105,9 @@ fn renumber(nodes: &[usize], membership: &mut HashMap<usize, usize>) {
 /// Label propagation community detection.
 pub fn label_propagation(graph: &Graph, max_iter: usize) -> HashMap<usize, usize> {
     let nodes = graph.nodes();
-    if nodes.is_empty() { return HashMap::new(); }
+    if nodes.is_empty() {
+        return HashMap::new();
+    }
 
     let mut labels: HashMap<usize, usize> = HashMap::new();
     for (i, &node) in nodes.iter().enumerate() {
@@ -120,7 +124,9 @@ pub fn label_propagation(graph: &Graph, max_iter: usize) -> HashMap<usize, usize
 
         for &node in &order {
             let neighbors = graph.neighbors(node);
-            if neighbors.is_empty() { continue; }
+            if neighbors.is_empty() {
+                continue;
+            }
 
             // Count labels among neighbors
             let mut label_counts: HashMap<usize, usize> = HashMap::new();
@@ -145,7 +151,9 @@ pub fn label_propagation(graph: &Graph, max_iter: usize) -> HashMap<usize, usize
             }
         }
 
-        if !changed { break; }
+        if !changed {
+            break;
+        }
     }
 
     renumber(&nodes, &mut labels);
@@ -189,13 +197,17 @@ pub fn nmi(membership1: &HashMap<usize, usize>, membership2: &HashMap<usize, usi
     let mut h1 = 0.0;
     for comm in comms1.values() {
         let p = comm.len() as f64 / n;
-        if p > 0.0 { h1 -= p * p.ln(); }
+        if p > 0.0 {
+            h1 -= p * p.ln();
+        }
     }
 
     let mut h2 = 0.0;
     for comm in comms2.values() {
         let p = comm.len() as f64 / n;
-        if p > 0.0 { h2 -= p * p.ln(); }
+        if p > 0.0 {
+            h2 -= p * p.ln();
+        }
     }
 
     // One group on both sides is the same partition; on one side only it says nothing.

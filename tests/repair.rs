@@ -70,7 +70,14 @@ fn pagerank_keeps_isolated_nodes_mass() {
     // networkx.pagerank, alpha 0.85
     let g = graph(6, &[(0, 1), (0, 2), (1, 2), (2, 3), (3, 4)]);
     let p = pagerank(&g, 0.85, 1000, 1e-12);
-    let want = [0.186234744, 0.186234744, 0.275148581, 0.206406669, 0.116849048, 0.029126214];
+    let want = [
+        0.186234744,
+        0.186234744,
+        0.275148581,
+        0.206406669,
+        0.116849048,
+        0.029126214,
+    ];
     for (i, w) in want.iter().enumerate() {
         assert!((p[&i] - w).abs() < 1e-8, "{i} {}", p[&i]);
     }
@@ -160,7 +167,10 @@ fn hostile_parameters_do_not_panic() {
 }
 
 fn erdos_renyi_gnm_zero() {
-    assert_eq!(lau_network_science::models::erdos_renyi_gnm(0, 3).node_count(), 0);
+    assert_eq!(
+        lau_network_science::models::erdos_renyi_gnm(0, 3).node_count(),
+        0
+    );
 }
 
 #[test]

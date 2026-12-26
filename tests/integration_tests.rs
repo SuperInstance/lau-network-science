@@ -1,17 +1,17 @@
 #[cfg(test)]
 mod tests {
-    use lau_network_science::*;
-    use lau_network_science::graph::{Graph, DirectedGraph};
-    use lau_network_science::models::*;
+    use lau_network_science::assortativity::*;
     use lau_network_science::centrality::*;
     use lau_network_science::community::*;
-    use lau_network_science::small_world::*;
-    use lau_network_science::assortativity::*;
+    use lau_network_science::graph::{DirectedGraph, Graph};
+    use lau_network_science::models::*;
     use lau_network_science::resilience::*;
-    
-    use lau_network_science::degree_distribution::*;
-    use lau_network_science::agent_network::*;
+    use lau_network_science::small_world::*;
+    use lau_network_science::*;
+
     use approx::assert_relative_eq;
+    use lau_network_science::agent_network::*;
+    use lau_network_science::degree_distribution::*;
     use std::collections::HashMap;
 
     // ==================== Graph Basics ====================
@@ -267,13 +267,13 @@ mod tests {
         let mut g = Graph::with_n_nodes(20);
         // Clique 1: 0-9
         for i in 0..10 {
-            for j in (i+1)..10 {
+            for j in (i + 1)..10 {
                 g.add_edge(i, j);
             }
         }
         // Clique 2: 10-19
         for i in 10..20 {
-            for j in (i+1)..20 {
+            for j in (i + 1)..20 {
                 g.add_edge(i, j);
             }
         }
@@ -289,12 +289,12 @@ mod tests {
     fn test_louvain_modularity_positive() {
         let mut g = Graph::with_n_nodes(20);
         for i in 0..10 {
-            for j in (i+1)..10 {
+            for j in (i + 1)..10 {
                 g.add_edge(i, j);
             }
         }
         for i in 10..20 {
-            for j in (i+1)..20 {
+            for j in (i + 1)..20 {
                 g.add_edge(i, j);
             }
         }
@@ -309,12 +309,12 @@ mod tests {
     fn test_label_propagation() {
         let mut g = Graph::with_n_nodes(20);
         for i in 0..10 {
-            for j in (i+1)..10 {
+            for j in (i + 1)..10 {
                 g.add_edge(i, j);
             }
         }
         for i in 10..20 {
-            for j in (i+1)..20 {
+            for j in (i + 1)..20 {
                 g.add_edge(i, j);
             }
         }
@@ -345,7 +345,7 @@ mod tests {
     fn test_clustering_coefficient_complete() {
         let mut g = Graph::with_n_nodes(5);
         for i in 0..5 {
-            for j in (i+1)..5 {
+            for j in (i + 1)..5 {
                 g.add_edge(i, j);
             }
         }
@@ -400,7 +400,7 @@ mod tests {
     fn test_assortativity_complete() {
         let mut g = Graph::with_n_nodes(5);
         for i in 0..5 {
-            for j in (i+1)..5 {
+            for j in (i + 1)..5 {
                 g.add_edge(i, j);
             }
         }
@@ -470,9 +470,10 @@ mod tests {
         let g = erdos_renyi(50, 0.1);
         let result = sir_model(&g, 0.5, 0.1, &[0], 100).unwrap();
         assert!(!result.s_counts.is_empty());
-        assert_eq!(result.s_counts.iter().sum::<usize>()
-            + result.i_counts.iter().sum::<usize>()
-            + result.r_counts.iter().sum::<usize>(),
+        assert_eq!(
+            result.s_counts.iter().sum::<usize>()
+                + result.i_counts.iter().sum::<usize>()
+                + result.r_counts.iter().sum::<usize>(),
             50 * result.s_counts.len() // total preserved
         );
     }
@@ -548,7 +549,7 @@ mod tests {
         assert!(!ccdf.is_empty());
         // CCDF should be monotonically non-increasing
         for i in 1..ccdf.len() {
-            assert!(ccdf[i].1 <= ccdf[i-1].1 + 1e-10);
+            assert!(ccdf[i].1 <= ccdf[i - 1].1 + 1e-10);
         }
     }
 
@@ -611,12 +612,12 @@ mod tests {
         }
         // Two groups
         for i in 0..10 {
-            for j in (i+1)..10 {
+            for j in (i + 1)..10 {
                 net.add_communication_link(i, j, 1.0);
             }
         }
         for i in 10..20 {
-            for j in (i+1)..20 {
+            for j in (i + 1)..20 {
                 net.add_communication_link(i, j, 1.0);
             }
         }
@@ -665,16 +666,14 @@ mod tests {
 
     #[test]
     fn test_agent_network_from_log() {
-        let log = vec![
-            (0, 1, 5.0),
-            (1, 2, 3.0),
-            (2, 3, 1.0),
-        ];
-        let agents: Vec<Agent> = (0..4).map(|i| Agent {
-            id: i,
-            name: format!("Agent-{}", i),
-            attributes: HashMap::new(),
-        }).collect();
+        let log = vec![(0, 1, 5.0), (1, 2, 3.0), (2, 3, 1.0)];
+        let agents: Vec<Agent> = (0..4)
+            .map(|i| Agent {
+                id: i,
+                name: format!("Agent-{}", i),
+                attributes: HashMap::new(),
+            })
+            .collect();
         let net = AgentNetworkAnalyzer::from_communication_log(&log, agents);
         assert_eq!(net.agent_count(), 4);
         assert_eq!(net.graph.edge_count(), 3);
@@ -685,20 +684,29 @@ mod tests {
         let mut net1 = AgentNetwork::new();
         let mut net2 = AgentNetwork::new();
         for i in 0..8 {
-            net1.add_agent(Agent { id: i, name: format!("A{}", i), attributes: HashMap::new() });
-            net2.add_agent(Agent { id: i, name: format!("B{}", i), attributes: HashMap::new() });
+            net1.add_agent(Agent {
+                id: i,
+                name: format!("A{}", i),
+                attributes: HashMap::new(),
+            });
+            net2.add_agent(Agent {
+                id: i,
+                name: format!("B{}", i),
+                attributes: HashMap::new(),
+            });
         }
         // Dense ER graph
         for i in 0..8 {
-            for j in (i+1)..8 {
-                if (i + j) % 3 != 0 { // ~2/3 of edges
+            for j in (i + 1)..8 {
+                if (i + j) % 3 != 0 {
+                    // ~2/3 of edges
                     net1.add_communication_link(i, j, 1.0);
                 }
             }
         }
         // Sparse ring
         for i in 0..8 {
-            net2.add_communication_link(i, (i+1)%8, 1.0);
+            net2.add_communication_link(i, (i + 1) % 8, 1.0);
         }
         let comp = AgentNetworkAnalyzer::compare(&net1, &net2);
         assert!(comp.density_diff > 0.0);
@@ -708,7 +716,11 @@ mod tests {
     fn test_bridge_agents() {
         let mut net = AgentNetwork::new();
         for i in 0..7 {
-            net.add_agent(Agent { id: i, name: format!("A{}", i), attributes: HashMap::new() });
+            net.add_agent(Agent {
+                id: i,
+                name: format!("A{}", i),
+                attributes: HashMap::new(),
+            });
         }
         // Two clusters with bridge node 3
         net.add_communication_link(0, 1, 1.0);

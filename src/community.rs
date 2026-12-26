@@ -4,7 +4,7 @@ use crate::graph::Graph;
 use std::collections::HashMap;
 
 /// Compute modularity of a partition.
-/// `membership[node] = community_id`
+/// `membership[node] = community_id`. NaN when a node has no community.
 pub fn modularity(graph: &Graph, membership: &HashMap<usize, usize>) -> f64 {
     let m = graph.edge_count() as f64;
     if m == 0.0 { return 0.0; }
@@ -15,99 +15,89 @@ pub fn modularity(graph: &Graph, membership: &HashMap<usize, usize>) -> f64 {
         k.insert(n, graph.degree(n) as f64);
     }
 
-    let mut q = 0.0;
-    for (&u, nbs) in graph.adjacency() {
-        for &v in nbs {
-            if membership.get(&u) == membership.get(&v) {
-                q += 1.0 - k[&u] * k[&v] / (2.0 * m);
-            }
-        }
+    // Per community: edge ends inside it, and the sum of its degrees.
+    let mut inside = 0.0;
+    let mut total: HashMap<usize, f64> = HashMap::new();
+    for &u in &nodes {
+        let Some(c) = membership.get(&u) else {
+            return f64::NAN;
+        };
+        *total.entry(*c).or_insert(0.0) += k[&u];
+        inside += graph
+            .neighbors(u)
+            .iter()
+            .filter(|&v| membership.get(v) == Some(c))
+            .count() as f64;
     }
-    q / (2.0 * m)
+    let expected: f64 = total.values().map(|t| t * t / (2.0 * m)).sum();
+    (inside - expected) / (2.0 * m)
 }
 
-/// Louvain community detection (first phase: local moves).
+/// Louvain community detection (first phase only: single nodes move between
+/// communities until none can gain, or after 100 rounds).
 /// Returns a mapping from node to community ID.
 pub fn louvain(graph: &Graph) -> HashMap<usize, usize> {
-    let nodes = graph.nodes();
-    if nodes.is_empty() { return HashMap::new(); }
+    let mut nodes = graph.nodes();
+    nodes.sort_unstable();
 
     // Each node starts in its own community
-    let mut membership: HashMap<usize, usize> = HashMap::new();
-    for (i, &node) in nodes.iter().enumerate() {
-        membership.insert(node, i);
-    }
+    let mut membership: HashMap<usize, usize> =
+        nodes.iter().enumerate().map(|(i, &n)| (n, i)).collect();
 
     let m = graph.edge_count() as f64;
-    if m == 0.0 { return membership; }
+    if m == 0.0 {
+        return membership;
+    }
 
-    let max_passes = 20;
+    // Degree sum of each community.
+    let mut total: Vec<f64> = nodes.iter().map(|&n| graph.degree(n) as f64).collect();
     let mut improved = true;
     let mut passes = 0;
-    while improved && passes < max_passes {
+    while improved && passes < 100 {
         improved = false;
         passes += 1;
         for &node in &nodes {
-            let current_comm = membership[&node];
-            let neighbors = graph.neighbors(node);
-
-            // Calculate sigma_tot and k_i_in for each neighboring community
-            let mut comm_weights: HashMap<usize, f64> = HashMap::new();
-            let mut comm_sigma_tot: HashMap<usize, f64> = HashMap::new();
-
-            // Get all neighboring communities
-            let mut neighbor_comms: Vec<usize> = Vec::new();
-            for &nb in &neighbors {
-                let c = membership[&nb];
-                *comm_weights.entry(c).or_insert(0.0) += 1.0;
-                if !neighbor_comms.contains(&c) {
-                    neighbor_comms.push(c);
-                }
-            }
-
-            // Calculate sigma_tot for each community
-            for &c in &neighbor_comms {
-                let sigma: f64 = nodes.iter()
-                    .filter(|&&n| membership.get(&n) == Some(&c))
-                    .map(|&n| graph.degree(n) as f64)
-                    .sum();
-                comm_sigma_tot.insert(c, sigma);
-            }
-
+            let current = membership[&node];
             let ki = graph.degree(node) as f64;
 
-            // Try moving to each neighboring community
-            let mut best_comm = current_comm;
-            let mut best_gain = 0.0;
-
-            // Remove node from current community for gain calculation
-            for &c in &neighbor_comms {
-                let ki_in = comm_weights.get(&c).copied().unwrap_or(0.0);
-                let sigma_tot = comm_sigma_tot.get(&c).copied().unwrap_or(0.0);
-                let gain = ki_in / m - sigma_tot * ki / (2.0 * m * m);
-                if gain > best_gain {
-                    best_gain = gain;
-                    best_comm = c;
-                }
+            let mut links: std::collections::BTreeMap<usize, f64> = Default::default();
+            for nb in graph.neighbors(node) {
+                *links.entry(membership[&nb]).or_insert(0.0) += 1.0;
             }
 
-            if best_comm != current_comm {
-                membership.insert(node, best_comm);
+            // Take the node out, then score every place it could go, its old
+            // one included.
+            total[current] -= ki;
+            let gain = |c: usize, ki_in: f64| ki_in - total[c] * ki / (2.0 * m);
+            let mut best = current;
+            let mut best_gain = gain(current, links.get(&current).copied().unwrap_or(0.0));
+            for (&c, &ki_in) in &links {
+                let g = gain(c, ki_in);
+                if g > best_gain + 1e-9 {
+                    best_gain = g;
+                    best = c;
+                }
+            }
+            total[best] += ki;
+
+            if best != current {
+                membership.insert(node, best);
                 improved = true;
             }
         }
     }
 
-    // Renumber communities to 0..num_comms
-    let mut remap: HashMap<usize, usize> = HashMap::new();
-    let mut next_id = 0;
-    for node in &nodes {
-        let c = membership[node];
-        let mapped = *remap.entry(c).or_insert_with(|| { let id = next_id; next_id += 1; id });
-        membership.insert(*node, mapped);
-    }
-
+    renumber(&nodes, &mut membership);
     membership
+}
+
+fn renumber(nodes: &[usize], membership: &mut HashMap<usize, usize>) {
+    let mut remap: HashMap<usize, usize> = HashMap::new();
+    for node in nodes {
+        let next = remap.len();
+        let id = *remap.entry(membership[node]).or_insert(next);
+        membership.insert(*node, id);
+    }
 }
 
 /// Label propagation community detection.
@@ -138,14 +128,19 @@ pub fn label_propagation(graph: &Graph, max_iter: usize) -> HashMap<usize, usize
                 *label_counts.entry(labels[&nb]).or_insert(0) += 1;
             }
 
-            // Find most common label
-            let best_label = label_counts.into_iter()
-                .max_by_key(|&(_, count)| count)
+            // Keep the label when it is already one of the most common.
+            let top = label_counts.values().copied().max().unwrap_or(0);
+            if label_counts.get(&labels[&node]) == Some(&top) {
+                continue;
+            }
+            let mut tied: Vec<usize> = label_counts
+                .into_iter()
+                .filter(|&(_, count)| count == top)
                 .map(|(label, _)| label)
-                .unwrap();
-
-            if labels[&node] != best_label {
-                labels.insert(node, best_label);
+                .collect();
+            tied.sort_unstable();
+            if let Some(&label) = tied.choose(&mut rng) {
+                labels.insert(node, label);
                 changed = true;
             }
         }
@@ -153,15 +148,7 @@ pub fn label_propagation(graph: &Graph, max_iter: usize) -> HashMap<usize, usize
         if !changed { break; }
     }
 
-    // Renumber
-    let mut remap: HashMap<usize, usize> = HashMap::new();
-    let mut next_id = 0;
-    for node in &nodes {
-        let c = labels[node];
-        let mapped = *remap.entry(c).or_insert_with(|| { let id = next_id; next_id += 1; id });
-        labels.insert(*node, mapped);
-    }
-
+    renumber(&nodes, &mut labels);
     labels
 }
 
@@ -174,11 +161,18 @@ pub fn get_communities(membership: &HashMap<usize, usize>) -> Vec<Vec<usize>> {
     communities.into_values().collect()
 }
 
-/// Normalized mutual information between two partitions (simplified).
+/// Normalized mutual information between two partitions of the same nodes,
+/// with the arithmetic mean of the entropies. NaN when there are no nodes or
+/// the two maps do not cover the same nodes.
 pub fn nmi(membership1: &HashMap<usize, usize>, membership2: &HashMap<usize, usize>) -> f64 {
     let nodes: Vec<usize> = membership1.keys().copied().collect();
     let n = nodes.len() as f64;
-    if n == 0.0 { return 0.0; }
+    if n == 0.0
+        || membership1.len() != membership2.len()
+        || !nodes.iter().all(|k| membership2.contains_key(k))
+    {
+        return f64::NAN;
+    }
 
     // Get community sets
     let mut comms1: HashMap<usize, Vec<usize>> = HashMap::new();
@@ -204,11 +198,14 @@ pub fn nmi(membership1: &HashMap<usize, usize>, membership2: &HashMap<usize, usi
         if p > 0.0 { h2 -= p * p.ln(); }
     }
 
-    if h1 == 0.0 || h2 == 0.0 { return 0.0; }
+    // One group on both sides is the same partition; on one side only it says nothing.
+    if h1 == 0.0 || h2 == 0.0 {
+        return if h1 == h2 { 1.0 } else { 0.0 };
+    }
 
     // Compute MI
     let mut mi = 0.0;
-    let set2: std::collections::HashSet<usize> = comms2.keys().copied().collect();
+    let _set2: std::collections::HashSet<usize> = comms2.keys().copied().collect();
     for c1_list in comms1.values() {
         let set1: std::collections::HashSet<usize> = c1_list.iter().copied().collect();
         for c2_list in comms2.values() {

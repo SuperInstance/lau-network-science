@@ -1,7 +1,6 @@
 //! Network resilience: percolation, attacks.
 
 use crate::graph::Graph;
-use std::collections::HashMap;
 
 /// Result of a resilience analysis.
 #[derive(Debug, Clone, serde::Serialize, serde::Deserialize)]
@@ -14,7 +13,8 @@ pub struct ResilienceResult {
     pub giant_component_exists: Vec<bool>,
 }
 
-/// Random node percolation: remove nodes one by one in random order.
+/// Random node percolation: remove nodes in random order, about `steps` batches
+/// (0 counts as 1).
 pub fn node_percolation(graph: &Graph, steps: usize) -> ResilienceResult {
     let mut rng = rand::thread_rng();
     use rand::seq::SliceRandom;
@@ -39,11 +39,11 @@ pub fn node_percolation(graph: &Graph, steps: usize) -> ResilienceResult {
         giant_component_exists: vec![true],
     };
 
-    let step_size = (original_n / steps).max(1);
+    let step_size = (original_n / steps.max(1)).max(1);
     for i in (0..nodes.len()).step_by(step_size) {
         let end = (i + step_size).min(nodes.len());
-        for j in i..end {
-            g.remove_node(nodes[j]);
+        for &node in &nodes[i..end] {
+            g.remove_node(node);
         }
         let lc_size = g.largest_component().node_count() as f64;
         let frac_removed = end as f64 / original_n as f64;
@@ -81,11 +81,11 @@ pub fn edge_percolation(graph: &Graph, steps: usize) -> ResilienceResult {
         giant_component_exists: vec![true],
     };
 
-    let step_size = (original_m / steps).max(1);
+    let step_size = (original_m / steps.max(1)).max(1);
     for i in (0..edges.len()).step_by(step_size) {
         let end = (i + step_size).min(edges.len());
-        for j in i..end {
-            g.remove_edge(edges[j].0, edges[j].1);
+        for &(u, v) in &edges[i..end] {
+            g.remove_edge(u, v);
         }
         let lc_size = g.largest_component().node_count() as f64;
         let frac_removed = end as f64 / original_m as f64;
@@ -111,7 +111,7 @@ pub fn targeted_attack(graph: &Graph, steps: usize) -> ResilienceResult {
     let mut g = graph.clone();
     let mut nodes: Vec<usize> = g.nodes();
     // Sort by degree descending
-    nodes.sort_by(|&a, &b| g.degree(b).cmp(&g.degree(a)));
+    nodes.sort_by_key(|&a| std::cmp::Reverse(g.degree(a)));
 
     let giant_threshold = original_n as f64 * 0.05;
     let mut result = ResilienceResult {
@@ -120,7 +120,7 @@ pub fn targeted_attack(graph: &Graph, steps: usize) -> ResilienceResult {
         giant_component_exists: vec![true],
     };
 
-    let step_size = (original_n / steps).max(1);
+    let step_size = (original_n / steps.max(1)).max(1);
     let mut removed = 0;
     for chunk in nodes.chunks(step_size) {
         for &node in chunk {
@@ -150,6 +150,7 @@ pub fn critical_threshold(graph: &Graph) -> f64 {
     let kappa = mean_k_sq / mean_k; // <k²>/<k>
 
     // Threshold: 1 - 1/(kappa - 1)
-    if kappa <= 1.0 { return 0.0; }
+    // Below 2 there is no giant component to destroy.
+    if kappa <= 2.0 { return 0.0; }
     1.0 - 1.0 / (kappa - 1.0)
 }

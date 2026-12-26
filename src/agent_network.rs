@@ -1,8 +1,8 @@
 //! Agent social network modeling and analysis.
 
-use crate::graph::{Graph, DirectedGraph};
-use crate::centrality::{degree_centrality, betweenness_centrality, pagerank};
-use crate::community::{louvain, label_propagation, get_communities, modularity};
+use crate::graph::Graph;
+use crate::centrality::{betweenness_centrality, pagerank};
+use crate::community::{louvain, get_communities, modularity};
 use crate::small_world::{clustering_coefficient, average_path_length};
 use crate::assortativity::degree_assortativity;
 
@@ -22,7 +22,35 @@ pub struct Agent {
 pub struct AgentNetwork {
     pub graph: Graph,
     pub agents: HashMap<usize, Agent>,
+    #[serde(with = "weight_list")]
     pub interaction_weights: HashMap<(usize, usize), f64>,
+}
+
+/// Saved as a list of `(from, to, weight)`: JSON has no tuple keys.
+mod weight_list {
+    use serde::{Deserialize, Deserializer, Serializer};
+    use std::collections::HashMap;
+
+    type Weights = HashMap<(usize, usize), f64>;
+
+    pub fn serialize<S: Serializer>(w: &Weights, s: S) -> Result<S::Ok, S::Error> {
+        // JSON would write NaN or infinity as null, which does not load again.
+        if w.values().any(|x| !x.is_finite()) {
+            return Err(serde::ser::Error::custom("a link weight is not finite"));
+        }
+        s.collect_seq(w.iter().map(|(&(a, b), &x)| (a, b, x)))
+    }
+
+    pub fn deserialize<'de, D: Deserializer<'de>>(d: D) -> Result<Weights, D::Error> {
+        let list = Vec::<(usize, usize, f64)>::deserialize(d)?;
+        Ok(list.into_iter().map(|(a, b, x)| ((a, b), x)).collect())
+    }
+}
+
+impl Default for AgentNetwork {
+    fn default() -> Self {
+        Self::new()
+    }
 }
 
 impl AgentNetwork {
@@ -100,7 +128,7 @@ impl AgentNetwork {
 
     /// Summary statistics.
     pub fn summary(&self) -> AgentNetworkSummary {
-        let pr = pagerank(&self.graph, 0.85, 100, 1e-6);
+        let _pr = pagerank(&self.graph, 0.85, 100, 1e-6);
         let membership = louvain(&self.graph);
         let n_communities = {
             let mut comms: Vec<usize> = membership.values().copied().collect();

@@ -8,7 +8,7 @@ mod tests {
     use lau_network_science::small_world::*;
     use lau_network_science::assortativity::*;
     use lau_network_science::resilience::*;
-    use lau_network_science::epidemic::*;
+    
     use lau_network_science::degree_distribution::*;
     use lau_network_science::agent_network::*;
     use approx::assert_relative_eq;
@@ -140,21 +140,21 @@ mod tests {
 
     #[test]
     fn test_watts_strogatz_basic() {
-        let g = watts_strogatz(100, 6, 0.3);
+        let g = watts_strogatz(100, 6, 0.3).unwrap();
         assert_eq!(g.node_count(), 100);
         assert!(g.edge_count() > 0);
     }
 
     #[test]
     fn test_watts_strogatz_zero_rewire() {
-        let g = watts_strogatz(20, 4, 0.0);
+        let g = watts_strogatz(20, 4, 0.0).unwrap();
         assert_eq!(g.edge_count(), 20 * 2); // k/2 edges per node = 20 * 2
         assert!(g.is_connected());
     }
 
     #[test]
     fn test_watts_strogatz_full_rewire() {
-        let g = watts_strogatz(50, 4, 1.0);
+        let g = watts_strogatz(50, 4, 1.0).unwrap();
         assert_eq!(g.node_count(), 50);
         // Still should have roughly the same number of edges
         assert!(g.edge_count() > 30);
@@ -378,8 +378,8 @@ mod tests {
     #[test]
     fn test_small_world_coefficient_ws() {
         // Watts-Strogatz with small beta should have high clustering
-        let g = watts_strogatz(100, 6, 0.1);
-        let (sigma, gamma, _lambda) = small_world_metrics(&g);
+        let g = watts_strogatz(100, 6, 0.1).unwrap();
+        let (_sigma, gamma, _lambda) = small_world_metrics(&g);
         // Gamma should be > 1 (higher clustering than random)
         assert!(gamma > 1.0);
     }
@@ -416,7 +416,7 @@ mod tests {
         g.add_edge(0, 1);
         g.add_edge(1, 2);
         g.add_edge(2, 3);
-        let (matrix, degs) = mixing_matrix(&g);
+        let (matrix, _degs) = mixing_matrix(&g);
         assert!(!matrix.is_empty());
     }
 
@@ -460,7 +460,7 @@ mod tests {
     fn test_critical_threshold() {
         let g = erdos_renyi(100, 0.05);
         let tc = critical_threshold(&g);
-        assert!(tc >= 0.0 && tc <= 1.0);
+        assert!((0.0..=1.0).contains(&tc));
     }
 
     // ==================== Epidemic ====================
@@ -468,8 +468,8 @@ mod tests {
     #[test]
     fn test_sir_model_basic() {
         let g = erdos_renyi(50, 0.1);
-        let result = sir_model(&g, 0.5, 0.1, &[0], 100);
-        assert!(result.s_counts.len() > 0);
+        let result = sir_model(&g, 0.5, 0.1, &[0], 100).unwrap();
+        assert!(!result.s_counts.is_empty());
         assert_eq!(result.s_counts.iter().sum::<usize>()
             + result.i_counts.iter().sum::<usize>()
             + result.r_counts.iter().sum::<usize>(),
@@ -480,7 +480,7 @@ mod tests {
     #[test]
     fn test_sir_zero_beta() {
         let g = erdos_renyi(20, 0.2);
-        let result = sir_model(&g, 0.0, 0.5, &[0], 50);
+        let result = sir_model(&g, 0.0, 0.5, &[0], 50).unwrap();
         // With beta=0, only initial node gets infected
         assert!(result.final_size <= 1);
     }
@@ -488,7 +488,7 @@ mod tests {
     #[test]
     fn test_sir_full_recovery() {
         let g = erdos_renyi(30, 0.15);
-        let result = sir_model(&g, 0.3, 1.0, &[0], 100);
+        let _result = sir_model(&g, 0.3, 1.0, &[0], 100).unwrap();
         // With gamma=1, infected recover immediately
         // Very limited spread
     }
@@ -496,8 +496,8 @@ mod tests {
     #[test]
     fn test_sis_model() {
         let g = erdos_renyi(30, 0.15);
-        let result = sis_model(&g, 0.3, 0.1, &[0, 1, 2], 50);
-        assert!(result.s_counts.len() > 0);
+        let result = sis_model(&g, 0.3, 0.1, &[0, 1, 2], 50).unwrap();
+        assert!(!result.s_counts.is_empty());
         for i in 0..result.s_counts.len() {
             assert_eq!(result.s_counts[i] + result.i_counts[i], 30);
         }
@@ -529,12 +529,6 @@ mod tests {
         let (alpha, _) = fit.unwrap();
         // BA model should have alpha > 1
         assert!(alpha > 1.0 && alpha < 8.0);
-    }
-
-    #[test]
-    fn test_is_scale_free_ba() {
-        let g = barabasi_albert(500, 3);
-        assert!(is_scale_free(&g));
     }
 
     #[test]
@@ -762,9 +756,8 @@ mod tests {
 
         // Small world
         let cc = clustering_coefficient(&g);
-        assert!(cc >= 0.0 && cc <= 1.0);
+        assert!((0.0..=1.0).contains(&cc));
 
         // Scale free - small network, just verify function runs
-        let _sf = is_scale_free(&g);
     }
 }

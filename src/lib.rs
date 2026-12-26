@@ -22,5 +22,5 @@ pub use small_world::{average_path_length, clustering_coefficient, small_world_c
 pub use assortativity::{degree_assortativity, mixing_matrix};
 pub use resilience::{node_percolation, edge_percolation, targeted_attack};
 pub use epidemic::{sir_model, sis_model, epidemic_threshold};
-pub use degree_distribution::{power_law_fit, is_scale_free, degree_histogram};
+pub use degree_distribution::{power_law_fit, degree_histogram};
 pub use agent_network::{AgentNetwork, AgentNetworkAnalyzer};

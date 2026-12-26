@@ -2,7 +2,7 @@
 
 A comprehensive Rust library for **network science**: graph construction, generative models, centrality metrics, community detection, epidemic simulation, degree-distribution analysis, and agent-based social-network modeling.
 
-Built on `nalgebra`, `rayon`, and `serde`. Everything is pure Rust — no C bindings, no external solvers.
+Built on `rand` and `serde`. Everything is pure Rust — no C bindings, no external solvers.
 
 ---
 
@@ -17,7 +17,7 @@ Built on `nalgebra`, `rayon`, and `serde`. Everything is pure Rust — no C bind
 - **Analyze structure** — small-world metrics (σ, γ, λ), clustering coefficient, transitivity, degree assortativity, mixing matrices, k_nn(k).
 - **Simulate epidemics** — discrete SIR and SIS models on arbitrary graphs, epidemic threshold computation, averaged multi-run final-size estimation.
 - **Probe resilience** — random node/edge percolation, targeted degree-based attacks, Molloy–Reed critical threshold.
-- **Fit distributions** — power-law MLE (Clauset–Shalizi–Newman), CCDF, Gini coefficient, scale-free detection.
+- **Fit distributions** — power-law MLE (Clauset–Shalizi–Newman), CCDF, Gini coefficient. No goodness-of-fit test.
 - **Model agents** — `AgentNetwork` attaches named agents with attributes to a graph, tracks weighted interactions, and computes influence rankings, bridge agents, community memberships, and full summary statistics.
 
 ---
@@ -34,7 +34,7 @@ Add to your `Cargo.toml`:
 
 ```toml
 [dependencies]
-lau-network-science = "0.1"
+lau-network-science = "0.2"
 ```
 
 Or clone directly:
@@ -45,7 +45,7 @@ cd lau-network-science
 cargo build
 ```
 
-**Requirements:** Rust 2021 edition (≥ 1.56).
+**Requirements:** a recent stable Rust (2021 edition).
 
 ---
 
@@ -91,11 +91,11 @@ println!("{} bridge nodes (BC > 0.1)", bridges.len());
 ```rust
 use lau_network_science::{watts_strogatz, sir_model, epidemic_threshold};
 
-let g = watts_strogatz(500, 6, 0.3);
+let g = watts_strogatz(500, 6, 0.3).expect("k is even and below n");
 let threshold = epidemic_threshold(&g);
 println!("epidemic threshold: {:.4}", threshold);
 
-let result = sir_model(&g, 0.15, 0.05, &[0], 200);
+let result = sir_model(&g, 0.15, 0.05, &[0], 200).expect("beta and gamma are probabilities");
 println!(
     "final size: {}/{} duration: {} steps",
     result.final_size, 500, result.duration
@@ -147,7 +147,7 @@ Both implement `Clone, Debug, Serialize, Deserialize`.
 | `erdos_renyi` | `(n, p) → Graph` | G(n, p) — each edge exists independently with probability p |
 | `erdos_renyi_gnm` | `(n, m) → Graph` | G(n, M) — exactly M uniformly random edges |
 | `barabasi_albert` | `(n, m) → Graph` | Preferential attachment; starts with clique of m+1, adds n−(m+1) nodes each linking to m existing nodes |
-| `watts_strogatz` | `(n, k, beta) → Graph` | Ring lattice (k neighbors), rewire each edge with probability beta |
+| `watts_strogatz` | `(n, k, beta) → Option<Graph>` | Ring lattice (k neighbors), rewire each edge with probability beta |
 | `directed_erdos_renyi` | `(n, p) → DirectedGraph` | Directed version of G(n, p) |
 
 ### Centrality (`centrality`)
@@ -166,7 +166,7 @@ Both implement `Clone, Debug, Serialize, Deserialize`.
 | Function | Returns | Description |
 |----------|---------|-------------|
 | `louvain` | `HashMap<usize, usize>` | Modularity-maximizing local moves (single phase) |
-| `label_propagation` | `HashMap<usize, usize>` | Sync label voting, max_iter rounds |
+| `label_propagation` | `HashMap<usize, usize>` | Label voting one node at a time in random order, at most max_iter rounds |
 | `modularity` | `f64` | Newman–Girvan modularity Q |
 | `get_communities` | `Vec<Vec<usize>>` | Convert membership map → community lists |
 | `nmi` | `f64` | Normalized mutual information between two partitions |
@@ -204,8 +204,8 @@ Both implement `Clone, Debug, Serialize, Deserialize`.
 
 | Function | Description |
 |----------|-------------|
-| `sir_model` | Discrete SIR on graph → `SirResult` (time series, final size, duration) |
-| `sis_model` | Discrete SIS on graph → `SisResult` |
+| `sir_model` | Discrete SIR on graph → `Option<SirResult>` (time series, final size, duration) |
+| `sis_model` | Discrete SIS on graph → `Option<SisResult>` |
 | `epidemic_threshold` | λ_c = ⟨k⟩ / ⟨k²⟩ |
 | `sir_average_final_size` | Multi-run average with random initial infection |
 
@@ -216,7 +216,6 @@ Both implement `Clone, Debug, Serialize, Deserialize`.
 | `degree_histogram` | Count of nodes per degree |
 | `degree_ccdf` | Complementary CDF: P(K ≥ k) |
 | `power_law_fit` | MLE (alpha, x_min) via Clauset–Shalizi–Newman |
-| `is_scale_free` | True if power-law fit with reasonable alpha |
 | `degree_gini` | Gini coefficient of degree inequality |
 
 ### Agent Networks (`agent_network`)
@@ -245,12 +244,12 @@ Both implement `Clone, Debug, Serialize, Deserialize`.
 ### Centrality
 
 - **Betweenness** uses Brandes' algorithm (2001): BFS from each source, accumulate pair dependencies in reverse BFS order. O(VE) for unweighted graphs.
-- **Eigenvector** uses power iteration with L2 normalization; converges when mean absolute change < tolerance.
+- **Eigenvector** uses power iteration on A + I with L2 normalization; converges when mean absolute change < tolerance.
 - **PageRank** uses the standard iterative formula: `PR(v) = (1−d)/n + d × Σ(PR(u)/out_deg(u))`. Handles dangling nodes by distributing their mass uniformly.
 
 ### Community Detection
 
-- **Louvain** (single-phase): Each node starts in its own community. Iteratively moves nodes to the neighbor's community that gives the largest modularity gain ΔQ = k_i,in/m − Σ_tot·k_i/(2m²). Repeats until no improvement.
+- **Louvain** (single-phase): Each node starts in its own community. Iteratively moves nodes to the neighbor's community that gives the largest gain in k_i,in − Σ_tot·k_i/(2m), with the node taken out of its own community first. Repeats until no improvement.
 - **Label Propagation:** Each node adopts the most common label among its neighbors. Nodes are processed in random order. Terminates when labels stabilize or max iterations reached.
 
 ### Epidemic Models
@@ -267,7 +266,7 @@ Percolation analysis removes nodes/edges incrementally and tracks the largest co
 
 ### Power-Law Fitting
 
-Implements the Clauset–Shalizi–Newman method: for each candidate x_min, compute the MLE exponent α = 1 + n/Σ(ln(x_i/(x_min−0.5))), then pick the x_min minimizing the Kolmogorov–Smirnov statistic between empirical and fitted CDFs.
+Implements the Clauset–Shalizi–Newman method: for each candidate x_min, compute the MLE exponent α = 1 + n/Σ(ln(x_i/(x_min−0.5))), then pick the x_min minimizing the Kolmogorov–Smirnov statistic between empirical and fitted CDFs. This α is the closed-form approximation (rough for small x_min), and no goodness-of-fit test is run, so a fit does not show that a network is scale-free.
 
 ---
 
@@ -321,7 +320,7 @@ A network is "small-world" if $\sigma \gg 1$: high clustering like a lattice, sh
 
 ## Tests
 
-63 integration tests cover all modules:
+Integration and regression tests cover the modules:
 
 ```bash
 cargo test

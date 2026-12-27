@@ -87,7 +87,7 @@ pub fn barabasi_albert(n: usize, m: usize) -> Graph {
 /// Start with a ring lattice where each node connects to k nearest neighbors,
 /// then rewire each edge with probability beta.
 pub fn watts_strogatz(n: usize, k: usize, beta: f64) -> Graph {
-    assert!(k % 2 == 0, "k must be even");
+    assert!(k.is_multiple_of(2), "k must be even");
     let half_k = k / 2;
     let mut g = Graph::with_n_nodes(n);
     let mut rng = rand::thread_rng();

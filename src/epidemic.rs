@@ -40,7 +40,7 @@ pub fn sir_model(
     max_steps: usize,
 ) -> SirResult {
     let nodes = graph.nodes();
-    let n = nodes.len();
+    let _n = nodes.len();
     let mut rng = rand::thread_rng();
 
     // State: 0=S, 1=I, 2=R

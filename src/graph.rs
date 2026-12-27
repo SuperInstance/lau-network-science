@@ -32,8 +32,8 @@ impl Graph {
 
     /// Ensure node exists in the graph.
     pub fn add_node(&mut self, node: usize) {
-        if !self.adj.contains_key(&node) {
-            self.adj.insert(node, HashSet::new());
+        if let std::collections::hash_map::Entry::Vacant(e) = self.adj.entry(node) {
+            e.insert(HashSet::new());
             self.n = self.n.max(node + 1);
         }
     }
@@ -91,7 +91,7 @@ impl Graph {
     }
 
     pub fn has_edge(&self, u: usize, v: usize) -> bool {
-        self.adj.get(&u).map_or(false, |s| s.contains(&v))
+        self.adj.get(&u).is_some_and(|s| s.contains(&v))
     }
 
     pub fn neighbors(&self, node: usize) -> Vec<usize> {
@@ -130,8 +130,8 @@ impl Graph {
         while let Some(u) = queue.pop_front() {
             let d = dist[&u];
             for &v in &self.adj[&u] {
-                if !dist.contains_key(&v) {
-                    dist.insert(v, d + 1);
+                if let std::collections::hash_map::Entry::Vacant(e) = dist.entry(v) {
+                    e.insert(d + 1);
                     queue.push_back(v);
                 }
             }
@@ -183,6 +183,12 @@ impl Graph {
     }
 }
 
+impl Default for Graph {
+    fn default() -> Self {
+        Self::new()
+    }
+}
+
 /// A directed graph.
 #[derive(Clone, Debug, Serialize, Deserialize)]
 pub struct DirectedGraph {
@@ -215,8 +221,8 @@ impl DirectedGraph {
     }
 
     pub fn add_node(&mut self, node: usize) {
-        if !self.out_edges.contains_key(&node) {
-            self.out_edges.insert(node, HashSet::new());
+        if let std::collections::hash_map::Entry::Vacant(e) = self.out_edges.entry(node) {
+            e.insert(HashSet::new());
             self.in_edges.insert(node, HashSet::new());
             self.n = self.n.max(node + 1);
         }
@@ -251,7 +257,7 @@ impl DirectedGraph {
         self.out_edges.keys().copied().collect()
     }
     pub fn has_edge(&self, from: usize, to: usize) -> bool {
-        self.out_edges.get(&from).map_or(false, |s| s.contains(&to))
+        self.out_edges.get(&from).is_some_and(|s| s.contains(&to))
     }
     pub fn out_edges_map(&self) -> &HashMap<usize, HashSet<usize>> {
         &self.out_edges
@@ -266,5 +272,11 @@ impl DirectedGraph {
             }
         }
         g
+    }
+}
+
+impl Default for DirectedGraph {
+    fn default() -> Self {
+        Self::new()
     }
 }

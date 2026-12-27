@@ -208,7 +208,7 @@ pub fn nmi(membership1: &HashMap<usize, usize>, membership2: &HashMap<usize, usi
 
     // Compute MI
     let mut mi = 0.0;
-    let set2: std::collections::HashSet<usize> = comms2.keys().copied().collect();
+    let _set2: std::collections::HashSet<usize> = comms2.keys().copied().collect();
     for c1_list in comms1.values() {
         let set1: std::collections::HashSet<usize> = c1_list.iter().copied().collect();
         for c2_list in comms2.values() {

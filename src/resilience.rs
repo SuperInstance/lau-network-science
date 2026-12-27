@@ -1,7 +1,6 @@
 //! Network resilience: percolation, attacks.
 
 use crate::graph::Graph;
-use std::collections::HashMap;
 
 /// Result of a resilience analysis.
 #[derive(Debug, Clone, serde::Serialize, serde::Deserialize)]
@@ -42,8 +41,8 @@ pub fn node_percolation(graph: &Graph, steps: usize) -> ResilienceResult {
     let step_size = (original_n / steps).max(1);
     for i in (0..nodes.len()).step_by(step_size) {
         let end = (i + step_size).min(nodes.len());
-        for j in i..end {
-            g.remove_node(nodes[j]);
+        for &node in &nodes[i..end] {
+            g.remove_node(node);
         }
         let lc_size = g.largest_component().node_count() as f64;
         let frac_removed = end as f64 / original_n as f64;
@@ -84,8 +83,8 @@ pub fn edge_percolation(graph: &Graph, steps: usize) -> ResilienceResult {
     let step_size = (original_m / steps).max(1);
     for i in (0..edges.len()).step_by(step_size) {
         let end = (i + step_size).min(edges.len());
-        for j in i..end {
-            g.remove_edge(edges[j].0, edges[j].1);
+        for &(from, to) in &edges[i..end] {
+            g.remove_edge(from, to);
         }
         let lc_size = g.largest_component().node_count() as f64;
         let frac_removed = end as f64 / original_m as f64;
@@ -111,7 +110,7 @@ pub fn targeted_attack(graph: &Graph, steps: usize) -> ResilienceResult {
     let mut g = graph.clone();
     let mut nodes: Vec<usize> = g.nodes();
     // Sort by degree descending
-    nodes.sort_by(|&a, &b| g.degree(b).cmp(&g.degree(a)));
+    nodes.sort_by_key(|&a| std::cmp::Reverse(g.degree(a)));
 
     let giant_threshold = original_n as f64 * 0.05;
     let mut result = ResilienceResult {

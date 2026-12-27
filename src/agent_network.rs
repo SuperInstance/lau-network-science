@@ -1,8 +1,8 @@
 //! Agent social network modeling and analysis.
 
-use crate::graph::{Graph, DirectedGraph};
-use crate::centrality::{degree_centrality, betweenness_centrality, pagerank};
-use crate::community::{louvain, label_propagation, get_communities, modularity};
+use crate::graph::Graph;
+use crate::centrality::{betweenness_centrality, pagerank};
+use crate::community::{louvain, get_communities, modularity};
 use crate::small_world::{clustering_coefficient, average_path_length};
 use crate::assortativity::degree_assortativity;
 
@@ -100,7 +100,7 @@ impl AgentNetwork {
 
     /// Summary statistics.
     pub fn summary(&self) -> AgentNetworkSummary {
-        let pr = pagerank(&self.graph, 0.85, 100, 1e-6);
+        let _pr = pagerank(&self.graph, 0.85, 100, 1e-6);
         let membership = louvain(&self.graph);
         let n_communities = {
             let mut comms: Vec<usize> = membership.values().copied().collect();
@@ -119,6 +119,12 @@ impl AgentNetwork {
             num_communities: n_communities,
             modularity: modularity(&self.graph, &membership),
         }
+    }
+}
+
+impl Default for AgentNetwork {
+    fn default() -> Self {
+        Self::new()
     }
 }
 

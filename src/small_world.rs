@@ -1,7 +1,6 @@
 //! Small-world properties.
 
 use crate::graph::Graph;
-use std::collections::HashMap;
 
 /// Average shortest path length in the graph (over the largest component).
 pub fn average_path_length(graph: &Graph) -> f64 {
@@ -68,7 +67,7 @@ pub fn transitivity(graph: &Graph) -> f64 {
         if k < 2 { continue; }
         triplets += k * (k - 1) / 2;
 
-        let neighbor_set: std::collections::HashSet<usize> = neighbors.iter().copied().collect();
+        let _neighbor_set: std::collections::HashSet<usize> = neighbors.iter().copied().collect();
         for i in 0..neighbors.len() {
             for j in (i + 1)..neighbors.len() {
                 if graph.has_edge(neighbors[i], neighbors[j]) {

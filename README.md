@@ -8,7 +8,7 @@ simple and unweighted; self-loops are refused by `add_edge`.
 
 ```toml
 [dependencies]
-lau-network-science = "0.1.1"
+lau-network-science = "0.2"
 ```
 
 ## Why it exists
@@ -21,9 +21,17 @@ HashMap-adjacency graph. It is not the weighted-algorithm crate
 [lau-graph-theory](https://github.com/SuperInstance/lau-graph-theory),
 with a different, incompatible `Graph` type), and its epidemic and
 resilience outputs are simulations under stated rules, not fitted
-forecasts. Corrections in this release: betweenness normalisation
+forecasts. Corrections in the 0.2 line: betweenness normalisation
 returned 2.0 for the centre of a 3-path (now 1.0); closeness now uses
-the Wasserman–Faust correction for disconnected graphs.
+the Wasserman–Faust correction for disconnected graphs; modularity
+now counts non-adjacent pairs and Louvain weighs staying put against
+moving; PageRank no longer loses the rank of isolated nodes and
+eigenvector centrality settles on bipartite graphs; the mixing matrix
+sums to 1 and the CCDF is P(K >= k); the critical threshold is 0, not
+negative, when there is no giant component; the small-world sigma
+uses L_random = ln n / ln <k>; erdos_renyi_gnm(0, m), zero-step
+percolation and BFS from a missing node no longer panic; a graph
+whose adjacency lists disagree fails to load.
 
 ## Theory
 
@@ -50,8 +58,10 @@ thread-local randomness, so results are not reproducible across runs
 unless the caller accepts distribution-level claims. Epidemics:
 `sir_model`/`sis_model` are discrete-time stochastic simulations with
 per-edge infection probability; `epidemic_threshold` is the
-mean-field `⟨k⟩/⟨k²⟩` estimate. `power_law_fit`/`is_scale_free` are
-tail heuristics, not Clauset-style MLE with goodness-of-fit.
+mean-field `⟨k⟩/⟨k²⟩` estimate. `power_law_fit` is a tail
+heuristic whose KS distance uses the full model CDF, not Clauset-style
+MLE with goodness-of-fit; `is_scale_free` was removed in 0.2 — a
+fitted exponent is not evidence of a scale-free network.
 Percolation/targeted-attack curves remove nodes/edges and track the
 largest component.
 
@@ -79,12 +89,16 @@ assert!((cc[&0] - 2.0 / 3.0).abs() < 1e-12);
 
 Modules: `graph`, `models`, `centrality`, `community`, `small_world`
 (`average_path_length` over reachable pairs, clustering, transitivity,
-small-world coefficient against an `n`-based random baseline — an
-approximation, labelled in code), `assortativity`, `epidemic`,
+small-world coefficient against the
+configuration-model baseline (C_random = <k>/n,
+L_random = ln n / ln <k>) — an approximation, labelled in code), `assortativity`, `epidemic`,
 `degree_distribution`, `resilience`, `agent_network`. Root re-exports
 the common functions. Results are `HashMap<usize, f64>` keyed by node
-id. No `Result`s; empty/singleton graphs return zeros/empty maps per
-function. Betweenness is O(n·m); closeness O(n·(n+m)).
+id. Failure handling: `watts_strogatz`, `sir_model` and
+`sis_model` return `Option`; undefined measures (assortativity of a
+zero-variance degree sequence, modularity naming a missing node, NMI
+of unlike node sets, undefined small-world values) answer NaN instead
+of inventing zeros; `AgentNetwork` round-trips as JSON. Betweenness is O(n·m); closeness O(n·(n+m)).
 
 ## Honest limitations
 

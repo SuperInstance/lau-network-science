@@ -23,7 +23,7 @@ pub fn erdos_renyi(n: usize, p: f64) -> Graph {
 pub fn erdos_renyi_gnm(n: usize, m: usize) -> Graph {
     let mut g = Graph::with_n_nodes(n);
     let mut rng = rand::thread_rng();
-    let max_edges = n * (n - 1) / 2;
+    let max_edges = n.saturating_mul(n.saturating_sub(1)) / 2;
     let m = m.min(max_edges);
     let mut edges: Vec<(usize, usize)> = Vec::with_capacity(m);
     let mut used = HashSet::new();
@@ -91,8 +91,12 @@ pub fn barabasi_albert(n: usize, m: usize) -> Graph {
 /// Watts-Strogatz small-world model.
 /// Start with a ring lattice where each node connects to k nearest neighbors,
 /// then rewire each edge with probability beta.
-pub fn watts_strogatz(n: usize, k: usize, beta: f64) -> Graph {
-    assert!(k.is_multiple_of(2), "k must be even");
+///
+/// `None` when `k` is odd, `k >= n` (unless `k` is 0), or `beta` is not in `0..=1`.
+pub fn watts_strogatz(n: usize, k: usize, beta: f64) -> Option<Graph> {
+    if !k.is_multiple_of(2) || (k > 0 && k >= n) || !(0.0..=1.0).contains(&beta) {
+        return None;
+    }
     let half_k = k / 2;
     let mut g = Graph::with_n_nodes(n);
     let mut rng = rand::thread_rng();
@@ -128,7 +132,7 @@ pub fn watts_strogatz(n: usize, k: usize, beta: f64) -> Graph {
             g.add_edge(u, w);
         }
     }
-    g
+    Some(g)
 }
 
 /// Generate a random directed graph using Erdős-Rényi G(n, p).

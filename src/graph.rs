@@ -1,14 +1,51 @@
 use serde::{Deserialize, Serialize};
 use std::collections::{HashMap, HashSet};
 
+/// Saved form of [`Graph`], checked before it becomes one.
+#[derive(Deserialize)]
+struct RawGraph {
+    adj: HashMap<usize, HashSet<usize>>,
+    n: usize,
+    m: usize,
+    directed: bool,
+}
+
+impl TryFrom<RawGraph> for Graph {
+    type Error = &'static str;
+
+    fn try_from(r: RawGraph) -> Result<Self, Self::Error> {
+        let symmetric = r.adj.iter().all(|(u, nbs)| {
+            nbs.iter()
+                .all(|v| v != u && r.adj.get(v).is_some_and(|s| s.contains(u)))
+        });
+        let ends: usize = r.adj.values().map(HashSet::len).sum();
+        if !symmetric || ends / 2 != r.m {
+            return Err("adjacency lists and edge count do not agree");
+        }
+        Ok(Graph {
+            adj: r.adj,
+            n: r.n,
+            m: r.m,
+            directed: r.directed,
+        })
+    }
+}
+
 /// An undirected graph using adjacency list representation.
 #[derive(Clone, Debug, Serialize, Deserialize)]
+#[serde(try_from = "RawGraph")]
 pub struct Graph {
     /// Adjacency list: node -> set of neighbors
     adj: HashMap<usize, HashSet<usize>>,
     n: usize,
     m: usize,
     directed: bool,
+}
+
+impl Default for Graph {
+    fn default() -> Self {
+        Self::new()
+    }
 }
 
 impl Graph {
@@ -39,7 +76,7 @@ impl Graph {
     pub fn add_node(&mut self, node: usize) {
         if let std::collections::hash_map::Entry::Vacant(e) = self.adj.entry(node) {
             e.insert(HashSet::new());
-            self.n = self.n.max(node + 1);
+            self.n = self.n.max(node.saturating_add(1));
         }
     }
 
@@ -133,6 +170,9 @@ impl Graph {
     /// BFS shortest path lengths from `source` to all reachable nodes.
     pub fn bfs_distances(&self, source: usize) -> HashMap<usize, usize> {
         let mut dist = HashMap::new();
+        if !self.adj.contains_key(&source) {
+            return dist;
+        }
         let mut queue = std::collections::VecDeque::new();
         dist.insert(source, 0);
         queue.push_back(source);
@@ -189,6 +229,7 @@ impl Graph {
         let node_set: HashSet<usize> = largest.into_iter().collect();
         let mut g = Graph::new();
         for &u in &node_set {
+            g.add_node(u);
             for &v in &self.adj[&u] {
                 if node_set.contains(&v) && u < v {
                     g.add_edge(u, v);
@@ -199,14 +240,46 @@ impl Graph {
     }
 }
 
-impl Default for Graph {
-    fn default() -> Self {
-        Self::new()
+/// Saved form of [`DirectedGraph`], checked before it becomes one.
+#[derive(Deserialize)]
+struct RawDirected {
+    out_edges: HashMap<usize, HashSet<usize>>,
+    in_edges: HashMap<usize, HashSet<usize>>,
+    n: usize,
+    m: usize,
+}
+
+impl TryFrom<RawDirected> for DirectedGraph {
+    type Error = &'static str;
+
+    fn try_from(r: RawDirected) -> Result<Self, Self::Error> {
+        let mirrored = |a: &HashMap<usize, HashSet<usize>>, b: &HashMap<usize, HashSet<usize>>| {
+            a.iter().all(|(u, nbs)| {
+                b.contains_key(u)
+                    && nbs
+                        .iter()
+                        .all(|v| v != u && b.get(v).is_some_and(|s| s.contains(u)))
+            })
+        };
+        let ends: usize = r.out_edges.values().map(HashSet::len).sum();
+        if !mirrored(&r.out_edges, &r.in_edges)
+            || !mirrored(&r.in_edges, &r.out_edges)
+            || ends != r.m
+        {
+            return Err("edge lists and edge count do not agree");
+        }
+        Ok(DirectedGraph {
+            out_edges: r.out_edges,
+            in_edges: r.in_edges,
+            n: r.n,
+            m: r.m,
+        })
     }
 }
 
 /// A directed graph.
 #[derive(Clone, Debug, Serialize, Deserialize)]
+#[serde(try_from = "RawDirected")]
 pub struct DirectedGraph {
     /// out_edges\[i\] = set of nodes i points to
     out_edges: HashMap<usize, HashSet<usize>>,
@@ -214,6 +287,12 @@ pub struct DirectedGraph {
     in_edges: HashMap<usize, HashSet<usize>>,
     n: usize,
     m: usize,
+}
+
+impl Default for DirectedGraph {
+    fn default() -> Self {
+        Self::new()
+    }
 }
 
 impl DirectedGraph {
@@ -245,7 +324,7 @@ impl DirectedGraph {
         if let std::collections::hash_map::Entry::Vacant(e) = self.out_edges.entry(node) {
             e.insert(HashSet::new());
             self.in_edges.insert(node, HashSet::new());
-            self.n = self.n.max(node + 1);
+            self.n = self.n.max(node.saturating_add(1));
         }
     }
 
@@ -303,11 +382,5 @@ impl DirectedGraph {
             }
         }
         g
-    }
-}
-
-impl Default for DirectedGraph {
-    fn default() -> Self {
-        Self::new()
     }
 }

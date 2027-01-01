@@ -22,7 +22,7 @@ pub use centrality::{
     pagerank,
 };
 pub use community::{label_propagation, louvain};
-pub use degree_distribution::{degree_histogram, is_scale_free, power_law_fit};
+pub use degree_distribution::{degree_histogram, power_law_fit};
 pub use epidemic::{epidemic_threshold, sir_model, sis_model};
 pub use graph::{DirectedGraph, Graph};
 pub use models::{barabasi_albert, erdos_renyi, watts_strogatz};

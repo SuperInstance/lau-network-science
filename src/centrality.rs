@@ -61,6 +61,7 @@ pub fn betweenness_centrality(graph: &Graph) -> HashMap<usize, f64> {
 
     // Normalize for undirected graph
     if n > 2 {
+        // Every pair was counted from both ends, so this is networkx's scale.
         let norm = ((n - 1) * (n - 2)) as f64;
         if norm > 0.0 {
             for v in bc.values_mut() {
@@ -101,7 +102,9 @@ pub fn closeness_centrality(graph: &Graph) -> HashMap<usize, f64> {
     result
 }
 
-/// Eigenvector centrality using power iteration.
+/// Eigenvector centrality using power iteration on `A + I`, which also settles
+/// on bipartite graphs. Stops at `tolerance` or after `max_iter` rounds; the
+/// result does not say which.
 pub fn eigenvector_centrality(
     graph: &Graph,
     max_iter: usize,
@@ -116,7 +119,7 @@ pub fn eigenvector_centrality(
     let mut x: HashMap<usize, f64> = nodes.iter().map(|&v| (v, 1.0)).collect();
 
     for _ in 0..max_iter {
-        let mut x_new: HashMap<usize, f64> = nodes.iter().map(|&v| (v, 0.0)).collect();
+        let mut x_new = x.clone();
         for &v in &nodes {
             for &w in graph.adjacency().get(&v).unwrap_or(&HashSet::new()) {
                 *x_new.get_mut(&w).unwrap() += x[&v];
@@ -148,6 +151,8 @@ pub fn eigenvector_centrality(
 }
 
 /// PageRank for an undirected graph (treats as directed with bidirectional edges).
+/// A node without edges spreads its rank over all nodes. Every value is NaN
+/// when `damping` is not in `0..=1`.
 pub fn pagerank(
     graph: &Graph,
     damping: f64,
@@ -158,6 +163,10 @@ pub fn pagerank(
     let n = nodes.len();
     if n == 0 {
         return HashMap::new();
+    }
+
+    if !(0.0..=1.0).contains(&damping) {
+        return nodes.into_iter().map(|v| (v, f64::NAN)).collect();
     }
 
     let uniform = 1.0 / n as f64;
@@ -172,6 +181,10 @@ pub fn pagerank(
         for &v in &nodes {
             let degree = graph.degree(v);
             if degree == 0 {
+                let share = damping * pr[&v] / n as f64;
+                for w in new_pr.values_mut() {
+                    *w += share;
+                }
                 continue;
             }
             let share = damping * pr[&v] / degree as f64;
@@ -204,6 +217,10 @@ pub fn pagerank_directed(
     let n = nodes.len();
     if n == 0 {
         return HashMap::new();
+    }
+
+    if !(0.0..=1.0).contains(&damping) {
+        return nodes.into_iter().map(|v| (v, f64::NAN)).collect();
     }
 
     let uniform = 1.0 / n as f64;

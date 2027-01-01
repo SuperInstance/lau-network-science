@@ -27,18 +27,28 @@ pub struct SisResult {
     pub duration: usize,
 }
 
+fn is_probability(p: f64) -> bool {
+    (0.0..=1.0).contains(&p)
+}
+
 /// SIR model on a network.
 /// - beta: transmission probability per edge per time step
 /// - gamma: recovery probability per infected node per time step
 /// - initially_infected: starting infected nodes
-/// - max_steps: maximum simulation length
+/// - max_steps: maximum simulation length; `duration == max_steps` with a
+///   non-zero last `i_counts` means the epidemic was cut off
+///
+/// `None` when `beta` or `gamma` is not in `0..=1`.
 pub fn sir_model(
     graph: &Graph,
     beta: f64,
     gamma: f64,
     initially_infected: &[usize],
     max_steps: usize,
-) -> SirResult {
+) -> Option<SirResult> {
+    if !is_probability(beta) || !is_probability(gamma) {
+        return None;
+    }
     let nodes = graph.nodes();
     let _n = nodes.len();
     let mut rng = rand::thread_rng();
@@ -57,8 +67,11 @@ pub fn sir_model(
     let mut s_counts = Vec::new();
     let mut i_counts = Vec::new();
     let mut r_counts = Vec::new();
-    let mut ever_infected: std::collections::HashSet<usize> =
-        initially_infected.iter().copied().collect();
+    let mut ever_infected: std::collections::HashSet<usize> = initially_infected
+        .iter()
+        .copied()
+        .filter(|&n| graph.has_node(n))
+        .collect();
 
     for _ in 0..max_steps {
         let s = state.values().filter(|&&s| s == 0).count();
@@ -95,24 +108,28 @@ pub fn sir_model(
     let final_size = ever_infected.len();
     let duration = i_counts.len();
 
-    SirResult {
+    Some(SirResult {
         s_counts,
         i_counts,
         r_counts,
         final_size,
         duration,
-    }
+    })
 }
 
 /// SIS model on a network.
 /// Infected nodes can recover to susceptible (not immune).
+/// `None` when `beta` or `gamma` is not in `0..=1`.
 pub fn sis_model(
     graph: &Graph,
     beta: f64,
     gamma: f64,
     initially_infected: &[usize],
     max_steps: usize,
-) -> SisResult {
+) -> Option<SisResult> {
+    if !is_probability(beta) || !is_probability(gamma) {
+        return None;
+    }
     let nodes = graph.nodes();
     let mut rng = rand::thread_rng();
 
@@ -155,12 +172,12 @@ pub fn sis_model(
     }
 
     let final_prevalence = infected.values().filter(|&&inf| inf).count();
-    SisResult {
+    Some(SisResult {
         s_counts,
         i_counts,
         final_prevalence,
         duration: max_steps,
-    }
+    })
 }
 
 /// Theoretical epidemic threshold: λ_c = \<k\> / \<k²\>
@@ -186,6 +203,7 @@ pub fn epidemic_threshold(graph: &Graph) -> f64 {
 }
 
 /// Run multiple SIR simulations and return average final size.
+/// NaN when there is nothing to average or an input is not a probability.
 pub fn sir_average_final_size(
     graph: &Graph,
     beta: f64,
@@ -196,8 +214,8 @@ pub fn sir_average_final_size(
 ) -> f64 {
     let nodes = graph.nodes();
     let n = nodes.len();
-    if n == 0 {
-        return 0.0;
+    if n == 0 || num_simulations == 0 || !is_probability(initial_fraction) {
+        return f64::NAN;
     }
     let num_initial = (n as f64 * initial_fraction).ceil() as usize;
 
@@ -208,7 +226,9 @@ pub fn sir_average_final_size(
         let mut shuffled = nodes.clone();
         shuffled.shuffle(&mut rng);
         let initial: Vec<usize> = shuffled.into_iter().take(num_initial).collect();
-        let result = sir_model(graph, beta, gamma, &initial, max_steps);
+        let Some(result) = sir_model(graph, beta, gamma, &initial, max_steps) else {
+            return f64::NAN;
+        };
         total += result.final_size;
     }
     total as f64 / num_simulations as f64

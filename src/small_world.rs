@@ -99,53 +99,27 @@ pub fn transitivity(graph: &Graph) -> f64 {
 }
 
 /// Small-world coefficient: sigma = (C/C_random) / (L/L_random).
-/// Compares the graph's clustering and path length to a random graph with same n and m.
+///
+/// The random graph is estimated, not sampled: C_random = <k>/(n-1) and
+/// L_random = ln n / ln <k>. NaN when <k> is not above 1.
 pub fn small_world_coefficient(graph: &Graph) -> f64 {
-    let n = graph.node_count();
-    let m = graph.edge_count();
-    if n < 2 || m == 0 {
-        return 0.0;
-    }
-
-    let c = clustering_coefficient(graph);
-    let l = average_path_length(graph);
-
-    // Random graph expectations
-    let p = 2.0 * m as f64 / (n * (n - 1)) as f64;
-    let c_random = p; // E[C] ≈ p for random graph
-    let l_random = n as f64; // approximation
-
-    if c_random == 0.0 || l_random == 0.0 {
-        return 0.0;
-    }
-    if l == 0.0 {
-        return 0.0;
-    }
-
-    (c / c_random) / (l / l_random)
+    small_world_metrics(graph).0
 }
 
-/// Compute both C/C_random and L/L_random.
+/// (sigma, C/C_random, L/L_random), with L taken over the largest component.
+/// All three are NaN when the estimates are not defined.
 pub fn small_world_metrics(graph: &Graph) -> (f64, f64, f64) {
+    let unknown = (f64::NAN, f64::NAN, f64::NAN);
     let n = graph.node_count();
-    let m = graph.edge_count();
-    if n < 2 || m == 0 {
-        return (0.0, 0.0, 0.0);
+    if n < 2 {
+        return unknown;
     }
-
-    let c = clustering_coefficient(graph);
+    let mean_k = 2.0 * graph.edge_count() as f64 / n as f64;
     let l = average_path_length(graph);
-    let p = 2.0 * m as f64 / (n * (n - 1)) as f64;
-    let c_random = p;
-    let l_random = n as f64;
-
-    let gamma = if c_random > 0.0 { c / c_random } else { 0.0 };
-    let lambda = if l_random > 0.0 && l > 0.0 {
-        l / l_random
-    } else {
-        0.0
-    };
-    let sigma = if lambda > 0.0 { gamma / lambda } else { 0.0 };
-
-    (sigma, gamma, lambda)
+    if mean_k <= 1.0 || l == 0.0 {
+        return unknown;
+    }
+    let gamma = clustering_coefficient(graph) / (mean_k / (n - 1) as f64);
+    let lambda = l / ((n as f64).ln() / mean_k.ln());
+    (gamma / lambda, gamma, lambda)
 }

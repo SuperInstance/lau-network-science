@@ -28,14 +28,19 @@ pub fn degree_ccdf(graph: &Graph) -> Vec<(usize, f64)> {
     let mut ccdf = Vec::new();
     let mut cum = 0usize;
     for &d in &degrees {
+        ccdf.push((d, (total - cum) as f64 / total as f64));
         cum += hist[&d];
-        ccdf.push((d, 1.0 - cum as f64 / total as f64));
     }
     ccdf
 }
 
 /// Fit a power-law to the degree distribution using maximum likelihood.
 /// Returns (alpha, x_min) where P(k) ~ k^(-alpha) for k >= x_min.
+///
+/// The exponent is the closed-form approximation of Clauset, Shalizi and Newman
+/// (eq. 3.7), which is rough for small x_min. x_min is picked by the smallest
+/// Kolmogorov-Smirnov distance. No goodness-of-fit test is made: a result does
+/// not show that the degrees follow a power law.
 pub fn power_law_fit(graph: &Graph) -> Option<(f64, usize)> {
     let mut degrees: Vec<f64> = graph
         .nodes()
@@ -93,54 +98,35 @@ pub fn power_law_fit(graph: &Graph) -> Option<(f64, usize)> {
     Some((best_alpha, best_xmin as usize))
 }
 
+/// Largest gap between the data's CDF and the fitted one. `tail` is sorted.
 fn compute_ks(tail: &[f64], alpha: f64, xmin: f64) -> f64 {
-    let n = tail.len();
-    if n == 0 {
-        return f64::INFINITY;
-    }
+    let n = tail.len() as f64;
+    let all = hurwitz_zeta(alpha, xmin);
+    let model = |x: f64| 1.0 - hurwitz_zeta(alpha, x + 1.0) / all;
 
-    let mut sorted = tail.to_vec();
-    sorted.sort_by(|a, b| a.partial_cmp(b).unwrap());
-
-    let mut max_diff = 0.0;
-    for (i, &d) in sorted.iter().enumerate() {
-        let empirical = (i + 1) as f64 / n as f64;
-        let theoretical = 1.0 - zeta_approx(alpha, xmin, d);
-        let diff = (empirical - theoretical).abs();
-        if diff > max_diff {
-            max_diff = diff;
+    let mut max_diff: f64 = 0.0;
+    let mut seen = 0;
+    while seen < tail.len() {
+        let d = tail[seen];
+        let before = seen as f64 / n;
+        while seen < tail.len() && tail[seen] == d {
+            seen += 1;
         }
+        // Just below d, and at d.
+        max_diff = max_diff
+            .max((before - model(d - 1.0)).abs())
+            .max((seen as f64 / n - model(d)).abs());
     }
     max_diff
 }
 
-/// Approximate the upper tail CDF of a discrete power law (simplified).
-fn zeta_approx(alpha: f64, xmin: f64, x: f64) -> f64 {
-    // P(X <= x) = sum_{k=xmin}^{x} k^(-alpha) / sum_{k=xmin}^{inf} k^(-alpha)
-    // Simplified: just use ratio of partial sums
-    let mut num = 0.0;
-    let mut den = 0.0;
-    for k in (xmin as usize)..=(x as usize + 10) {
-        let term = (k as f64).powf(-alpha);
-        den += term;
-        if k as f64 <= x {
-            num += term;
-        }
-    }
-    if den == 0.0 {
-        return 0.0;
-    }
-    num / den
-}
-
-/// Check if the degree distribution is approximately scale-free.
-/// Returns true if a power-law fit exists with 2 < alpha < 4.
-pub fn is_scale_free(graph: &Graph) -> bool {
-    if let Some((alpha, _)) = power_law_fit(graph) {
-        alpha > 1.0 && alpha < 6.0
-    } else {
-        false
-    }
+/// Sum of k^(-s) for k = q, q + 1, ... with s > 1 (Euler-Maclaurin tail).
+fn hurwitz_zeta(s: f64, q: f64) -> f64 {
+    let head: f64 = (0..10).map(|i| (q + i as f64).powf(-s)).sum();
+    let a = q + 10.0;
+    head + a.powf(1.0 - s) / (s - 1.0) + 0.5 * a.powf(-s) + s * a.powf(-s - 1.0) / 12.0
+        - s * (s + 1.0) * (s + 2.0) * a.powf(-s - 3.0) / 720.0
+        + s * (s + 1.0) * (s + 2.0) * (s + 3.0) * (s + 4.0) * a.powf(-s - 5.0) / 30240.0
 }
 
 /// Gini coefficient of the degree distribution (measure of inequality).

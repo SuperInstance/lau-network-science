@@ -4,31 +4,29 @@ use crate::graph::Graph;
 use std::collections::HashMap;
 
 /// Degree assortativity coefficient (Pearson correlation of degrees at edge endpoints).
+/// NaN, meaning not defined, when there are no edges or every edge end has the
+/// same degree.
 pub fn degree_assortativity(graph: &Graph) -> f64 {
     let edges = graph.edges();
     if edges.is_empty() {
-        return 0.0;
+        return f64::NAN;
     }
 
-    let m = edges.len() as f64;
-    let mut sum_jk = 0.0; // sum of j*k
-    let mut sum_j_plus_k = 0.0; // sum of (j+k)
-    let mut sum_sq = 0.0; // sum of j^2 + k^2
-
+    let (mut sum_jk, mut sum, mut sum_sq) = (0u128, 0u128, 0u128);
     for &(u, v) in &edges {
-        let j = graph.degree(u) as f64;
-        let k = graph.degree(v) as f64;
+        let j = graph.degree(u) as u128;
+        let k = graph.degree(v) as u128;
         sum_jk += j * k;
-        sum_j_plus_k += j + k;
+        sum += j + k;
         sum_sq += j * j + k * k;
     }
 
-    // Pearson correlation of degrees at edge endpoints
-    let num = (1.0 / m) * sum_jk - ((1.0 / (2.0 * m)) * sum_j_plus_k).powi(2);
-    let den = (1.0 / (2.0 * m)) * sum_sq - ((1.0 / (2.0 * m)) * sum_j_plus_k).powi(2);
-
+    // Whole numbers until the division, so a zero spread is exactly zero.
+    let m = edges.len() as u128;
+    let num = (4 * m * sum_jk) as f64 - (sum * sum) as f64;
+    let den = (2 * m * sum_sq) as f64 - (sum * sum) as f64;
     if den == 0.0 {
-        return 0.0;
+        return f64::NAN;
     }
     num / den
 }
@@ -59,13 +57,12 @@ pub fn mixing_matrix(graph: &Graph) -> (Vec<Vec<f64>>, Vec<usize>) {
         let dv = graph.degree(v);
         let iu = deg_idx[&du];
         let iv = deg_idx[&dv];
+        // Both directions, so the entries sum to one.
         matrix[iu][iv] += 1;
-        if iu != iv {
-            matrix[iv][iu] += 1;
-        }
+        matrix[iv][iu] += 1;
     }
 
-    let total = edges.len() as f64;
+    let total = 2.0 * edges.len() as f64;
     let float_matrix: Vec<Vec<f64>> = matrix
         .iter()
         .map(|row| row.iter().map(|&v| v as f64 / total).collect())

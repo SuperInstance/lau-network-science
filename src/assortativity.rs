@@ -31,7 +31,7 @@ pub fn degree_assortativity(graph: &Graph) -> f64 {
     num / den
 }
 
-/// Mixing matrix: e[i][j] = fraction of edges connecting degree i to degree j.
+/// Mixing matrix: e\[i\]\[j\] = fraction of edges connecting degree i to degree j.
 /// Returns (matrix, degree_values) where degree_values indexes the matrix.
 pub fn mixing_matrix(graph: &Graph) -> (Vec<Vec<f64>>, Vec<usize>) {
     let edges = graph.edges();

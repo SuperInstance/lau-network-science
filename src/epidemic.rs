@@ -180,7 +180,7 @@ pub fn sis_model(
     })
 }
 
-/// Theoretical epidemic threshold: λ_c = <k> / <k²>
+/// Theoretical epidemic threshold: λ_c = \<k\> / \<k²\>
 /// An epidemic can spread if β/γ > λ_c.
 pub fn epidemic_threshold(graph: &Graph) -> f64 {
     let degrees: Vec<f64> = graph

@@ -281,9 +281,9 @@ impl TryFrom<RawDirected> for DirectedGraph {
 #[derive(Clone, Debug, Serialize, Deserialize)]
 #[serde(try_from = "RawDirected")]
 pub struct DirectedGraph {
-    /// out_edges[i] = set of nodes i points to
+    /// out_edges\[i\] = set of nodes i points to
     out_edges: HashMap<usize, HashSet<usize>>,
-    /// in_edges[i] = set of nodes pointing to i
+    /// in_edges\[i\] = set of nodes pointing to i
     in_edges: HashMap<usize, HashSet<usize>>,
     n: usize,
     m: usize,

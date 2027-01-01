@@ -1,3 +1,4 @@
+#![doc = include_str!("../README.md")]
 //! # lau-network-science
 //!
 //! A comprehensive network science library implementing models, centrality measures,

@@ -93,7 +93,10 @@ pub fn closeness_centrality(graph: &Graph) -> HashMap<usize, f64> {
         if sum_d == 0 {
             result.insert(node, 0.0);
         } else {
-            result.insert(node, reachable as f64 / sum_d as f64);
+            result.insert(
+                node,
+                (reachable as f64 / (n - 1) as f64) * (reachable as f64 / sum_d as f64),
+            );
         }
     }
     result
